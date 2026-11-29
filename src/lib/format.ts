@@ -41,8 +41,10 @@ export function isValidPhone(v: string) {
 export const fmtData = (s: string) =>
   format(s.length === 10 ? parseISO(s) : new Date(s), "dd/MM/yyyy");
 export const fmtDataHora = (s: string) => format(new Date(s), "dd/MM/yyyy 'às' HH:mm");
-export const fmtDiaSemana = (s: string) =>
-  format(parseISO(s), "EEEE, dd 'de' MMMM", { locale: ptBR });
+export const fmtDiaSemana = (s: string) => {
+  const t = format(parseISO(s), "EEEE, dd 'de' MMMM", { locale: ptBR });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 export const fmtRel = (s: string) =>
   formatDistanceToNow(new Date(s), { locale: ptBR, addSuffix: true });
 export const fmtNum = (n: number) => n.toLocaleString("pt-BR");

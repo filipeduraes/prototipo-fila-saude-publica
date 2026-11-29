@@ -1,113 +1,156 @@
 import { create } from "zustand";
 import { useApp, MENU, type WaMsg } from "@/store/app";
-import { servicoById, ubsById, ubsDeReferencia, ETAPA_LABEL } from "@/data/mock";
-import { fmtData } from "@/lib/format";
+import {
+  acsById,
+  etapaLabel,
+  lugarById,
+  servicoById,
+  ubsDeReferencia,
+  emAberto,
+  TIPOS_ATENDIMENTO,
+  type TipoAtendimento,
+} from "@/data/mock";
+import { fmtData, primeiroNome } from "@/lib/format";
 
 export const useWaTyping = create<{ typing: boolean }>(() => ({ typing: false }));
 
 const MARIA = "p1";
+/** Tipo de consulta à espera do motivo digitado ou falado. */
+let aguardandoMotivo: TipoAtendimento | null = null;
+
 type Bot = Omit<WaMsg, "id" | "time">;
 const bot = (text: string, options?: Bot["options"]): Bot => ({ from: "bot", text, options });
 const voltar = { label: "↩️ Menu", value: "menu" };
 
+const SUGESTOES: Partial<Record<TipoAtendimento, string[]>> = {
+  cronico: ["Acompanhar a pressão", "Controle do diabetes"],
+  prenatal: ["Consulta de pré-natal"],
+  puericultura: ["Consulta de rotina da criança"],
+  mulher: ["Preventivo", "Menopausa"],
+  mental: ["Ansiedade", "Problemas para dormir"],
+  geral: ["Mostrar resultado de exame", "Dor antiga que não passa"],
+};
+
+function maria() {
+  const s = useApp.getState();
+  return s.pacientes.find((p) => p.id === MARIA)!;
+}
+
+function enviarPedido(tipo: TipoAtendimento, motivo: string): Bot[] {
+  aguardandoMotivo = null;
+  const p = maria();
+  const acs = acsById(p.acsId);
+  const [e] = useApp.getState().pedirConsulta({
+    pacienteId: MARIA,
+    tipo,
+    motivo,
+    prioridadeSugerida: tipo === "mental" ? "amarelo" : "verde",
+    origem: "paciente",
+    triagem: { sintomas: [], sinaisAlerta: [] },
+  });
+  return [
+    bot(
+      `✅ Pedido enviado!\n\n📋 Protocolo: *${e.protocolo}*\n🩺 ${TIPOS_ATENDIMENTO[tipo].nome}\n📅 ${TIPOS_ATENDIMENTO[tipo].dias}\n\nSua agente de saúde, *${primeiroNome(acs.nome)}*, vai marcar o dia. Você recebe a data aqui e confirma na véspera.`,
+      [voltar],
+    ),
+  ];
+}
+
 function reply(value: string): Bot[] {
   const s = useApp.getState();
-  const [cmd, a, b] = value.split(":");
+  const [cmd, a, ...resto] = value.split(":");
+  const b = resto.join(":");
+  const p = maria();
+  const ubs = ubsDeReferencia(p);
+  const acs = acsById(p.acsId);
   switch (cmd) {
     case "menu":
+      aguardandoMotivo = null;
       return [bot("Como posso ajudar? Escolha uma opção:", MENU)];
-    case "vagas":
+
+    case "consulta":
+      return [
+        bot("Do que você precisa?", [
+          { label: "🤒 Começou agora (febre, dor…)", value: "agudo" },
+          { label: "🩺 Pressão, diabetes", value: "tipo:cronico" },
+          { label: "👩 Saúde da mulher", value: "tipo:mulher" },
+          { label: "🧠 Saúde mental", value: "tipo:mental" },
+          { label: "📋 Outro motivo", value: "tipo:geral" },
+          voltar,
+        ]),
+      ];
+
+    case "agudo":
       return [
         bot(
-          "Você pode agendar o *Clínico Geral* (Médico de Saúde da Família) na sua UBS de Referência, definida pelo seu endereço/CEP.\n\nConsultas com especialistas são encaminhadas pelo médico da UBS e agendadas pela Secretaria de Saúde / Central de Vagas — acompanhe em *Meus encaminhamentos* no portal.",
-          [{ label: "🩺 Agendar Clínico Geral", value: "esp:clinico" }, voltar],
+          "Está sentindo *falta de ar forte, dor forte no peito, desmaio ou sangramento forte*?",
+          [
+            { label: "🚨 Sim", value: "emerg" },
+            { label: "Não", value: "acolh" },
+          ],
         ),
       ];
-    case "esp": {
-      // Agendamento direto é restrito ao Clínico Geral da UBS de Referência.
-      if (a !== "clinico") {
-        return [
-          bot(
-            `*${servicoById(a).nome}* não pode ser agendada diretamente.\n\nO pedido é feito pelo médico da sua UBS e o agendamento é realizado pela Secretaria de Saúde / Central de Vagas. Avisaremos por aqui quando a vaga for confirmada.`,
-            [voltar],
-          ),
-        ];
-      }
-      const paciente = s.pacientes.find((p) => p.id === MARIA)!;
-      const ref = ubsDeReferencia(paciente);
-      const o = s.ofertas.find((x) => x.servicoId === "clinico" && x.ubsId === ref.id);
-      const livres = o ? o.cotaDia - o.ocupadasHoje : 0;
-      const linha = `${livres === 0 ? "🔴" : livres <= 3 ? "🟡" : "🟢"} ${ref.nome} (sua UBS de Referência): ${livres === 0 ? "sem vagas hoje" : `${livres} vaga${livres > 1 ? "s" : ""} hoje`}`;
-      const opts =
-        livres > 0
-          ? [
-              { label: `✅ Agendar na ${ref.nome}`, value: `res:clinico:${ref.id}` },
-              { label: "📝 Entrar na lista de espera", value: `fila:clinico:${ref.id}` },
-              voltar,
-            ]
-          : [{ label: "📝 Entrar na lista de espera", value: `fila:clinico:${ref.id}` }, voltar];
+
+    case "emerg":
+      aguardandoMotivo = null;
       return [
-        bot(`*Clínico Geral* — sua UBS de Referência:\n\n${linha}`),
         bot(
-          livres > 0
-            ? "Quer agendar agora ou entrar na lista de espera?"
-            : "Não há vagas hoje. Quer entrar na lista de espera?",
-          opts,
+          "🚨 *Procure atendimento agora.*\n\nLigue *192* (SAMU) ou vá à UPA. Não espere consulta.",
+          [voltar],
         ),
       ];
+
+    case "acolh":
+      return [
+        bot(
+          `Casos que começaram há poucos dias são atendidos no *acolhimento* da ${ubs.nome}:\n\n🕖 ${ubs.acolhimento}, sem marcar.\n\nFora desse horário a equipe pode não conseguir atender.`,
+          [{ label: "Não consigo nesse horário", value: "tipo:geral" }, voltar],
+        ),
+      ];
+
+    case "tipo":
+      return [
+        bot(
+          "Antes: está sentindo *falta de ar forte, dor forte no peito, desmaio ou sangramento forte* agora?",
+          [
+            { label: "🚨 Sim", value: "emerg" },
+            { label: "Não", value: `motivo:${a}` },
+          ],
+        ),
+      ];
+
+    case "motivo": {
+      aguardandoMotivo = a as TipoAtendimento;
+      const sug = SUGESTOES[a as TipoAtendimento] ?? SUGESTOES.geral!;
+      return [
+        bot("Conte em uma frase o motivo. Pode escrever ou *mandar um áudio* 🎤.", [
+          ...sug.map((m) => ({ label: m, value: `enviar:${a}:${m}` })),
+          voltar,
+        ]),
+      ];
     }
-    case "res":
-    case "fila": {
-      try {
-        const e = s.entrarFila({
-          pacienteId: MARIA,
-          servicoId: a,
-          ubsId: b,
-          reservar: cmd === "res",
-        });
-        return cmd === "res"
-          ? [
-              bot(
-                `✅ Consulta agendada!\n\n📋 Protocolo: *${e.protocolo}*\n🏥 ${ubsById(e.ubsOrigemId).nome} (UBS de Referência)\n🗓️ ${fmtData(e.agendamento!.data)} às ${e.agendamento!.hora}\n\nVou te lembrar na véspera.`,
-                [voltar],
-              ),
-            ]
-          : [
-              bot(
-                `📝 Pronto! Você está na lista de espera.\n\n📋 Protocolo: *${e.protocolo}*\n🔢 Posição: *${e.posicaoFila}*\n⏳ Previsão: ${Math.ceil((e.posicaoFila ?? 1) / 6)} a ${Math.ceil((e.posicaoFila ?? 1) / 6) + 6} dias\n\nAvisaremos por aqui.`,
-                [voltar],
-              ),
-            ];
-      } catch {
-        return [
-          bot(
-            "Agendamento direto disponível apenas para o Clínico Geral da sua UBS de Referência. Especialidades dependem de encaminhamento do médico da UBS.",
-            [voltar],
-          ),
-        ];
-      }
-    }
+
+    case "enviar":
+      return enviarPedido(a as TipoAtendimento, b);
+
     case "pedido": {
-      const encs = s.encaminhamentos.filter(
-        (e) => e.pacienteId === MARIA && !e.cancelado && e.etapaAtual !== "realizado",
-      );
-      const emoji: Record<string, string> = {
-        solicitado: "📨",
-        em_analise: "🔎",
-        autorizado: "✅",
-        agendado: "🗓️",
-        realizado: "🏁",
-      };
+      const encs = s.encaminhamentos.filter((e) => e.pacienteId === MARIA && emAberto(e));
       const linhas = encs.map((e) => {
-        const prox =
-          e.etapaAtual === "autorizado"
-            ? " → 🗓️ O agendamento será feito pela Central de Vagas. Até 7 dias."
-            : e.etapaAtual === "em_analise"
-              ? " → aguardando a central. Até 5 dias."
-              : e.etapaAtual === "agendado" && e.agendamento
-                ? ` → ${fmtData(e.agendamento.data)} às ${e.agendamento.hora}`
+        const nome =
+          e.categoria === "consulta_ubs"
+            ? TIPOS_ATENDIMENTO[e.tipoAtendimento ?? "geral"].nome
+            : e.categoria === "receita"
+              ? "Receita"
+              : servicoById(e.servicoId).nome;
+        const extra =
+          e.etapaAtual === "agendado" && e.agendamento
+            ? ` → ${fmtData(e.agendamento.data)} às ${e.agendamento.hora}, ${lugarById(e.agendamento.ubsId).nome}`
+            : e.posicaoFila
+              ? ` → posição ${e.posicaoFila}ª (casos graves passam na frente)`
+              : e.etapaAtual === "solicitado" && e.categoria === "consulta_ubs"
+                ? ` → ${primeiroNome(acs.nome)} vai marcar o dia`
                 : "";
-        return `📋 ${servicoById(e.servicoId).nome} — ${emoji[e.etapaAtual]} ${ETAPA_LABEL[e.etapaAtual]}${prox}`;
+        return `📋 *${nome}* — ${etapaLabel(e, e.etapaAtual)}${extra}`;
       });
       return [
         bot(
@@ -118,6 +161,7 @@ function reply(value: string): Bot[] {
         ),
       ];
     }
+
     case "presenca": {
       const e = s.encaminhamentos.find(
         (x) =>
@@ -128,12 +172,15 @@ function reply(value: string): Bot[] {
       );
       if (!e) return [bot("Você não tem consultas para confirmar agora. 🙂", [voltar])];
       const ag = e.agendamento!;
+      const nome =
+        e.categoria === "consulta_ubs" ? "consulta no posto" : servicoById(e.servicoId).nome;
       return [
         bot(
-          `⏰ Lembrete: sua consulta de *${servicoById(e.servicoId).nome}* é ${fmtData(ag.data)}, ${ag.hora}, ${ubsById(ag.ubsId).nome}. Você vai?`,
+          `⏰ Lembrete: sua *${nome}* é ${fmtData(ag.data)}, às ${ag.hora}, ${lugarById(ag.ubsId).nome}.\n\nVocê vai? Responda até as 18h.`,
           [
             { label: "👍 Sim, vou", value: `sim:${e.id}` },
             { label: "❌ Não posso ir", value: `nao:${e.id}` },
+            { label: "🙂 Não preciso mais", value: `naopreciso:${e.id}` },
           ],
         ),
       ];
@@ -141,81 +188,114 @@ function reply(value: string): Bot[] {
     case "sim":
       s.confirmarPresenca(a);
       return [
-        bot("Ótimo! ✅ Presença confirmada. Leve seu cartão do SUS e documento com foto.", [
+        bot(
+          "Ótimo! ✅ Presença confirmada. Chegue 15 min antes; chegar mais cedo não adianta a sua vez. Leve o Cartão do SUS.",
+          [voltar],
+        ),
+      ];
+    case "nao":
+      s.liberarVaga(a);
+      return [
+        bot(
+          `Tudo bem! 💚 Liberamos sua vaga para outra pessoa. ${primeiroNome(acs.nome)}, sua agente de saúde, pode marcar outro dia.`,
+          [{ label: "🔁 Pedir outro dia", value: "consulta" }, voltar],
+        ),
+      ];
+    case "naopreciso":
+      s.naoPrecisoMais(a);
+      return [
+        bot(
+          "Que bom que melhorou! 💚 A vaga foi para quem está esperando. Se precisar, é só pedir de novo.",
+          [voltar],
+        ),
+      ];
+
+    case "receita": {
+      const meds = p.medicamentos ?? [];
+      return [
+        bot("Qual remédio de uso contínuo você quer renovar?", [
+          ...meds.map((m, i) => ({ label: `💊 ${m}`, value: `rec:${i}` })),
+          ...(meds.length > 1 ? [{ label: "💊 Todos", value: "rec:all" }] : []),
           voltar,
         ]),
       ];
-    case "nao": {
-      const e = s.encaminhamentos.find((x) => x.id === a)!;
-      s.liberarVaga(a);
-      const remarca = servicoById(e.servicoId).agendamentoDireto
-        ? [
-            {
-              label: "🔁 Sim, remarcar",
-              value: `fila:${e.servicoId}:${ubsDeReferencia(s.pacientes.find((p) => p.id === MARIA)!).id}`,
-            },
-            { label: "Não, obrigado", value: "menu" },
-          ]
-        : [{ label: "Central de Vagas cuida disso", value: "menu" }];
-      return [bot("Tudo bem! 💚 Liberamos sua vaga para outra pessoa. Quer remarcar?", remarca)];
     }
-    case "ubs": {
-      const paciente = s.pacientes.find((p) => p.id === MARIA)!;
-      const ref = ubsDeReferencia(paciente);
+    case "rec": {
+      const meds = p.medicamentos ?? [];
+      const lista = a === "all" ? meds : [meds[Number(a)]].filter(Boolean);
+      const e = s.pedirReceita({ pacienteId: MARIA, medicamentos: lista, origem: "paciente" });
       return [
         bot(
-          `🏥 *${ref.nome}* (sua UBS de Referência)\n📞 ${ref.telefone}\n🕖 ${ref.horario}\n📍 ${ref.bairro}\n\nUma pessoa da equipe vai responder aqui em horário de atendimento.`,
+          `💊 Pedido de receita enviado!\n\n📋 Protocolo: *${e.protocolo}*\n${lista.join(", ")}\n\nO médico avalia e a receita costuma ficar pronta na *sexta*. Retire na ${ubs.nome} ou com ${primeiroNome(acs.nome)}.`,
           [voltar],
         ),
       ];
     }
+
+    case "ondeir":
+      return [
+        bot(
+          `🧭 *Onde devo ir?*\n\n🚨 *Emergência* (falta de ar forte, dor no peito, desmaio): ligue 192 ou vá à UPA.\n\n🤒 *Começou há poucos dias* (febre, dor de garganta): acolhimento na ${ubs.nome}, ${ubs.acolhimento.toLowerCase()}, sem marcar.\n\n🩺 *Acompanhamento ou problema antigo*: peça consulta.\n\n💊 *Receita ou papelada*: peça a renovação de receita.`,
+          [
+            { label: "1️⃣ Pedir consulta", value: "consulta" },
+            { label: "4️⃣ Renovar receita", value: "receita" },
+            voltar,
+          ],
+        ),
+      ];
+
+    case "acs":
+      return [
+        bot(
+          `👩🏽‍⚕️ Sua agente de saúde é *${acs.nome}* (microárea ${acs.microarea}).\n📞 ${acs.telefone}\n\nEla responde em horário de trabalho, de segunda a sexta. Para casos agudos, vá ao acolhimento (${ubs.acolhimento.toLowerCase()}).`,
+          [voltar],
+        ),
+      ];
+
     case "quero": {
-      // Maria confirma uma vaga ofertada pela Central de Vagas — não é agendamento direto com especialista.
       const e = s.encaminhamentos.find(
         (x) =>
           x.pacienteId === MARIA &&
-          (x.etapaAtual === "em_analise" || x.etapaAtual === "solicitado"),
+          x.categoria === "encaminhamento" &&
+          ["em_analise", "solicitado", "autorizado"].includes(x.etapaAtual),
       );
       if (!e)
         return [
-          bot(
-            "No momento não há nenhuma vaga ofertada para você. Avisaremos assim que a Central de Vagas disponibilizar uma. 🙂",
-            [voltar],
-          ),
+          bot("No momento não há nenhuma vaga para você. Avisaremos assim que abrir. 🙂", [voltar]),
         ];
       const ag = s.aceitarOferta(e.id).agendamento!;
       return [
         bot(
-          `🎉 A vaga é sua!\n\n📋 Protocolo: *${e.protocolo}*\n🩺 ${servicoById(e.servicoId).nome} — ${fmtData(ag.data)}, ${ag.hora}\n🏥 ${ubsById(ag.ubsId).nome}\n\nAgendamento feito pela Central de Vagas. Vou te lembrar no dia anterior.`,
+          `🎉 A vaga é sua!\n\n📋 Protocolo: *${e.protocolo}*\n🩺 ${servicoById(e.servicoId).nome} — ${fmtData(ag.data)}, ${ag.hora}\n🏥 ${lugarById(ag.ubsId).nome}\n\nVou te lembrar na véspera.`,
           [voltar],
         ),
       ];
     }
     case "naoquero":
       return [
-        bot("Sem problemas. Você continua na lista e a vaga vai para a próxima pessoa. 👍", [
+        bot("Sem problemas. Você continua na fila e a vaga vai para a próxima pessoa. 👍", [
           voltar,
         ]),
       ];
+
     default:
-      return [bot("Não entendi 🤔. Escolha uma opção abaixo:", MENU)];
+      return [bot("Não entendi 🤔. Escolha uma opção ou responda com o número:", MENU)];
   }
 }
 
 function parseTexto(t: string) {
   const x = t.toLowerCase().trim();
-  if (/^1|vaga/.test(x)) return "vagas";
-  if (/^2|pedido|status/.test(x)) return "pedido";
-  if (/^3|presen|confirm/.test(x)) return "presenca";
-  if (/^4|ubs|atendente|falar/.test(x)) return "ubs";
   if (/^(oi|olá|ola|menu|inicio|início)/.test(x)) return "menu";
+  if (/consulta|marcar|agendar|médic|medic/.test(x)) return "consulta";
+  if (/pedido|status|fila/.test(x)) return "pedido";
+  if (/presen|confirm/.test(x)) return "presenca";
+  if (/receita|remédio|remedio/.test(x)) return "receita";
+  if (/onde|urgên|urgen|febre|dor/.test(x)) return "ondeir";
+  if (/agente|acs|ubs|posto|falar/.test(x)) return "acs";
   return "?";
 }
 
-export function waSend(label: string, value?: string) {
-  const { waPush } = useApp.getState();
-  waPush({ from: "user", text: label });
-  const v = value ?? parseTexto(label);
+function responder(v: string) {
   useWaTyping.setState({ typing: true });
   setTimeout(() => {
     const msgs = reply(v);
@@ -228,9 +308,51 @@ export function waSend(label: string, value?: string) {
   }, 800);
 }
 
-export function waSimular(tipo: "lembrete" | "vaga" | "autorizado") {
+/** Envia o que o paciente tocou ou digitou. Números escolhem a opção da última mensagem (SMS). */
+export function waSend(label: string, value?: string) {
+  const { waPush, wa } = useApp.getState();
+  waPush({ from: "user", text: label });
+  let v = value;
+  if (!v) {
+    const n = Number(label.trim());
+    const ultima = [...wa].reverse().find((m) => m.from === "bot");
+    if (Number.isInteger(n) && n > 0 && ultima?.options?.[n - 1]) v = ultima.options[n - 1].value;
+    else if (aguardandoMotivo && label.trim().length > 3)
+      v = `enviar:${aguardandoMotivo}:${label.trim()}`;
+    else v = parseTexto(label);
+  }
+  responder(v);
+}
+
+/** Áudio simulado (F2): o paciente fala e o sistema transcreve. */
+export function waAudio() {
+  const { waPush } = useApp.getState();
+  const fala = aguardandoMotivo
+    ? "minha pressão tá alta de novo, queria ver com a doutora"
+    : "bom dia, eu queria marcar uma consulta pra ver minha pressão";
+  waPush({ from: "user", audio: true, text: `🎤 Áudio (0:07)\n“${fala}”` });
+  responder(aguardandoMotivo ? `enviar:${aguardandoMotivo}:${fala}` : "tipo:cronico");
+}
+
+/** Lê a mensagem em voz alta (F2), para quem não lê bem. */
+export function falar(texto: string) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+  const limpo = texto.replace(/[*_~]/g, "").replace(/\p{Extended_Pictographic}/gu, "");
+  const u = new SpeechSynthesisUtterance(limpo);
+  u.lang = "pt-BR";
+  u.rate = 0.95;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+  return true;
+}
+
+export function waSimular(
+  tipo: "lembrete" | "vaga" | "agendado" | "cuidado" | "retorno" | "agenda",
+) {
   const { waPush } = useApp.getState();
   const s = useApp.getState();
+  const p = maria();
+  const acs = acsById(p.acsId);
   if (tipo === "lembrete") {
     reply("presenca").forEach(waPush);
     return;
@@ -238,12 +360,14 @@ export function waSimular(tipo: "lembrete" | "vaga" | "autorizado") {
   if (tipo === "vaga") {
     const e = s.encaminhamentos.find(
       (x) =>
-        x.pacienteId === MARIA && (x.etapaAtual === "em_analise" || x.etapaAtual === "solicitado"),
+        x.pacienteId === MARIA &&
+        x.categoria === "encaminhamento" &&
+        ["em_analise", "solicitado", "autorizado"].includes(x.etapaAtual),
     );
     const servico = e ? servicoById(e.servicoId).nome : "Ultrassonografia";
     waPush(
       bot(
-        `🎉 Uma vaga de *${servico}* foi ofertada pela Central de Vagas para amanhã, 09:00. Você tem 30 min para confirmar.`,
+        `🎉 Abriu uma vaga de *${servico}* para amanhã, 09:00 (alguém cancelou). Você está entre os primeiros da fila. Confirme em até *${s.config.prazoVagaHoras} horas*.`,
         [
           { label: "✅ Quero a vaga", value: "quero" },
           { label: "Não quero", value: "naoquero" },
@@ -252,15 +376,50 @@ export function waSimular(tipo: "lembrete" | "vaga" | "autorizado") {
     );
     return;
   }
-  const e = s.encaminhamentos.find(
-    (x) =>
-      x.pacienteId === MARIA && (x.etapaAtual === "em_analise" || x.etapaAtual === "solicitado"),
-  );
-  if (e) s.avancar(e.id);
+  if (tipo === "agendado") {
+    const e = s.encaminhamentos.find(
+      (x) =>
+        x.pacienteId === MARIA && x.categoria === "encaminhamento" && x.etapaAtual === "autorizado",
+    );
+    if (e) {
+      s.avancar(e.id);
+      const ag = useApp.getState().encaminhamentos.find((x) => x.id === e.id)!.agendamento!;
+      waPush(
+        bot(
+          `🗓️ Boa notícia, Maria! Sua consulta de *${servicoById(e.servicoId).nome}* foi marcada pela Secretaria de Saúde.\n\n📅 ${fmtData(ag.data)} às ${ag.hora}\n🏥 ${lugarById(ag.ubsId).nome} (${lugarById(ag.ubsId).endereco})\n\nO posto e a ${primeiroNome(acs.nome)} também foram avisados.`,
+          [
+            { label: "👍 Sim, vou", value: `sim:${e.id}` },
+            { label: "📋 Meus pedidos", value: "pedido" },
+          ],
+        ),
+      );
+    } else waPush(bot("Nenhum pedido aprovado esperando data. 🙂", [voltar]));
+    return;
+  }
+  if (tipo === "cuidado") {
+    waPush(
+      bot(
+        `💚 Oi, Maria! Faz tempo que você não faz o acompanhamento da pressão no posto. Quer pedir uma consulta? ${primeiroNome(acs.nome)} marca o dia para você.`,
+        [{ label: "🩺 Pedir consulta", value: "tipo:cronico" }, voltar],
+      ),
+    );
+    return;
+  }
+  if (tipo === "retorno") {
+    waPush(
+      bot(
+        "📨 O resultado da sua consulta de *Endocrinologia* chegou ao seu posto. A equipe vai acompanhar você; se precisar de uma nova consulta, avisamos por aqui.",
+        [voltar],
+      ),
+    );
+    return;
+  }
+  const prox = new Date();
+  prox.setMonth(prox.getMonth() + 1);
   waPush(
     bot(
-      `✅ Boa notícia, Maria! Seu pedido de *${e ? servicoById(e.servicoId).nome : "Ultrassonografia"}* foi autorizado.\n🗓️ O agendamento será feito pela Secretaria de Saúde / Central de Vagas. Avisaremos assim que a vaga for confirmada.`,
-      [{ label: "📋 Ver meus pedidos", value: "pedido" }, voltar],
+      `📅 A agenda de *${prox.toLocaleDateString("pt-BR", { month: "long" })}* da ${ubsDeReferencia(p).nome} abriu. Quer pedir consulta? ${primeiroNome(acs.nome)} marca o dia.`,
+      [{ label: "1️⃣ Pedir consulta", value: "consulta" }, voltar],
     ),
   );
 }

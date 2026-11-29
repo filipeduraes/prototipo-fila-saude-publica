@@ -12,12 +12,23 @@ import {
   UserCheck,
   UserX,
   Unlock,
+  Video,
+  Undo2,
+  Bus,
+  FlaskConical,
+  Inbox,
+  Armchair,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   ETAPA_LABEL,
+  GRUPO_LABEL,
   PRIORIDADE_LABEL,
+  PRIORIDADE_SIMPLES,
+  etapaLabel,
+  type Encaminhamento,
   type Etapa,
+  type Grupo,
   type Prioridade,
   type StatusConf,
 } from "@/data/mock";
@@ -28,21 +39,40 @@ const base =
 
 const ETAPA_STYLE: Record<Etapa, { cls: string; Icon: typeof Clock }> = {
   solicitado: { cls: "bg-muted text-foreground border-border", Icon: Send },
+  teleconsultoria: { cls: "bg-info-soft text-info border-info/30", Icon: Video },
   em_analise: { cls: "bg-info-soft text-info border-info/30", Icon: Search },
+  devolvido: {
+    cls: "bg-warning-soft text-warning-foreground border-warning/50",
+    Icon: Undo2,
+  },
   autorizado: { cls: "bg-success-soft text-success border-success/30", Icon: CheckCircle2 },
   agendado: { cls: "bg-primary-soft text-primary-deep border-primary/30", Icon: CalendarCheck },
+  aguardando_tfd: { cls: "bg-primary-soft text-primary-deep border-primary/30", Icon: Bus },
   realizado: {
     cls: "bg-secondary text-secondary-foreground border-success/20",
     Icon: CheckCircle2,
   },
+  aguardando_exame: {
+    cls: "bg-warning-soft text-warning-foreground border-warning/50",
+    Icon: FlaskConical,
+  },
+  retorno_ubs: { cls: "bg-success-soft text-success border-success/30", Icon: Inbox },
 };
 
-export function EtapaBadge({ etapa, className }: { etapa: Etapa; className?: string }) {
+export function EtapaBadge({
+  etapa,
+  enc,
+  className,
+}: {
+  etapa: Etapa;
+  enc?: Pick<Encaminhamento, "categoria">;
+  className?: string;
+}) {
   const { cls, Icon } = ETAPA_STYLE[etapa];
   return (
     <span className={cn(base, cls, className)}>
       <Icon className="size-3.5" aria-hidden />
-      {ETAPA_LABEL[etapa]}
+      {enc ? etapaLabel(enc, etapa) : ETAPA_LABEL[etapa]}
     </span>
   );
 }
@@ -53,11 +83,32 @@ const PRI: Record<Prioridade, string> = {
   verde: "bg-success-soft text-success border-success/30",
   azul: "bg-info-soft text-info border-info/30",
 };
-export function PrioridadeBadge({ p, short }: { p: Prioridade; short?: boolean }) {
+export function PrioridadeBadge({
+  p,
+  short,
+  simples,
+}: {
+  p: Prioridade;
+  short?: boolean;
+  /** Texto do paciente: "Pouco urgente" em vez de "Verde · pouco urgente". */
+  simples?: boolean;
+}) {
   return (
     <span className={cn(base, PRI[p])}>
       <CircleDot className="size-3.5" aria-hidden />
-      {short ? PRIORIDADE_LABEL[p].split(" · ")[0] : PRIORIDADE_LABEL[p]}
+      {simples
+        ? PRIORIDADE_SIMPLES[p]
+        : short
+          ? PRIORIDADE_LABEL[p].split(" · ")[0]
+          : PRIORIDADE_LABEL[p]}
+    </span>
+  );
+}
+
+export function GrupoBadge({ g }: { g: Grupo }) {
+  return (
+    <span className={cn(base, "border-primary/20 bg-primary-soft text-primary-deep")}>
+      {GRUPO_LABEL[g]}
     </span>
   );
 }
@@ -98,7 +149,7 @@ const CONF: Record<StatusConf, { cls: string; Icon: typeof Clock; t: string }> =
   pendente: {
     cls: "bg-warning-soft text-warning-foreground border-warning/50",
     Icon: Clock,
-    t: "Pendente",
+    t: "Falta confirmar",
   },
   cancelada: {
     cls: "bg-destructive-soft text-destructive border-destructive/30",
@@ -115,6 +166,11 @@ const CONF: Record<StatusConf, { cls: string; Icon: typeof Clock; t: string }> =
     cls: "bg-primary-soft text-primary-deep border-primary/30",
     Icon: RefreshCw,
     t: "Redistribuída",
+  },
+  na_sala: {
+    cls: "bg-info-soft text-info border-info/30",
+    Icon: Armchair,
+    t: "Na sala de espera",
   },
   compareceu: {
     cls: "bg-success-soft text-success border-success/30",

@@ -80,9 +80,9 @@ const LINHAS: { crit: string; v: [C | null, string][] }[] = [
     ],
   },
   {
-    crit: "Transparência de vagas em tempo real",
+    crit: "Fila transparente (posição explicada e mudanças registradas)",
     v: [
-      ["s", "Sim"],
+      ["s", "Com motivo de cada mudança"],
       ["p", "Parcial"],
       ["n", "Só gestores"],
       ["p", "Parcial"],
@@ -92,7 +92,7 @@ const LINHAS: { crit: string; v: [C | null, string][] }[] = [
   {
     crit: "Acompanhamento do encaminhamento",
     v: [
-      ["s", "Etapa por etapa"],
+      ["s", "Até o retorno ao posto"],
       ["p", "Parcial"],
       ["n", "Não"],
       ["n", "Não"],
@@ -100,9 +100,29 @@ const LINHAS: { crit: string; v: [C | null, string][] }[] = [
     ],
   },
   {
-    crit: "Agendamento sem ir à UBS",
+    crit: "Retorno do especialista para o posto (contrarreferência)",
     v: [
-      ["s", "Lista digital"],
+      ["s", "Aviso para a equipe"],
+      ["n", "Não"],
+      ["p", "Depende do registro"],
+      [null, "Não informado"],
+      ["n", "Boca a boca"],
+    ],
+  },
+  {
+    crit: "Agente comunitário de saúde no fluxo",
+    v: [
+      ["s", "Pendências e cota do mês"],
+      ["n", "Não"],
+      ["n", "Não"],
+      [null, "Não informado"],
+      ["p", "Manual"],
+    ],
+  },
+  {
+    crit: "Pedido de consulta sem ir ao posto",
+    v: [
+      ["s", "App, WhatsApp ou agente"],
       ["p", "Parcial"],
       ["n", "Feito pela equipe"],
       ["s", "Atenção básica"],
@@ -120,9 +140,9 @@ const LINHAS: { crit: string; v: [C | null, string][] }[] = [
     ],
   },
   {
-    crit: "Avisos e redistribuição de vagas",
+    crit: "Confirmação na véspera e vagas reaproveitadas",
     v: [
-      ["s", "Com redistribuição por faltas"],
+      ["s", "Automática, com retriagem"],
       ["p", "Parcial"],
       ["n", "Não"],
       ["p", "Parcial"],
@@ -175,17 +195,17 @@ function PhoneMock() {
       <p className="text-sm font-bold">Olá, Maria! 👋</p>
       <div className="mt-2 rounded-2xl bg-brand p-3 text-primary-foreground">
         <p className="text-[11px] opacity-90">Meu próximo atendimento</p>
-        <p className="font-bold">Clínico Geral</p>
-        <p className="text-xs opacity-90">UBS de Referência · amanhã 14:00</p>
+        <p className="font-bold">Pressão alta · no posto</p>
+        <p className="text-xs opacity-90">UBS Centro · amanhã 14:00</p>
         <div className="mt-2 rounded-xl bg-card py-1.5 text-center text-xs font-bold text-primary">
           Confirmar presença
         </div>
       </div>
       <div className="mt-2 space-y-1.5">
         {[
-          ["UBS de Referência", "definida pelo seu CEP", "bg-primary"],
-          ["Clínico Geral", "6 vagas hoje", "bg-success"],
-          ["Cardiologia", "Autorizado", "bg-success"],
+          ["Agente de saúde", "Joana · micro 1", "bg-primary"],
+          ["Cardiologia", "Aprovado", "bg-success"],
+          ["Endocrinologia", "Retorno no posto", "bg-success"],
         ].map(([n, v, c]) => (
           <div
             key={n}
@@ -201,7 +221,7 @@ function PhoneMock() {
       </div>
       <div className="mt-2 flex items-center gap-2 rounded-xl bg-success-soft p-2 text-[11px] text-success">
         <CheckCircle2 className="size-4" />
-        Acompanhamento digital dos seus encaminhamentos
+        Do pedido até o resultado voltar ao posto
       </div>
     </div>
   );
@@ -219,8 +239,8 @@ function DashMock() {
           </p>
         </div>
         <div className="rounded-xl bg-success-soft p-2">
-          <p className="text-[10px] text-muted-foreground">Vagas reaproveitadas</p>
-          <p className="font-bold text-success">96</p>
+          <p className="text-[10px] text-muted-foreground">Retornos recebidos</p>
+          <p className="font-bold text-success">42</p>
         </div>
       </div>
       <div className="mt-3 flex h-16 items-end gap-1.5">
@@ -269,8 +289,8 @@ function Landing() {
               Mais agilidade e transparência no seu atendimento.
             </h1>
             <p className="mt-5 max-w-lg text-lg text-muted-foreground">
-              {APP.proposta} Agende o Clínico Geral da sua UBS de Referência e acompanhe seus
-              encaminhamentos pelo WhatsApp.
+              {APP.proposta} Peça consulta com o seu agente de saúde, acompanhe os encaminhamentos e
+              saiba quando o resultado volta ao posto, pelo WhatsApp.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild variant="hero" size="xl">
@@ -285,6 +305,14 @@ function Landing() {
                   Sou gestor de saúde
                 </Link>
               </Button>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
+              <Link to="/ubs" className="text-primary hover:underline">
+                Sou da equipe do posto →
+              </Link>
+              <Link to="/acs" className="text-primary hover:underline">
+                Sou agente de saúde →
+              </Link>
             </div>
             <Link
               to="/whatsapp"
@@ -309,9 +337,9 @@ function Landing() {
           Tecnologia para organizar a saúde do município.
         </h2>
         <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-          Acompanhamento digital dos seus encaminhamentos, agenda na UBS de Referência e dados em
-          tempo real para a gestão — mais agilidade e transparência para o cidadão e para o
-          município.
+          Pedido de consulta sem madrugar na porta do posto, encaminhamentos acompanhados até o
+          resultado voltar à equipe e dados para a gestão — mais agilidade e transparência para o
+          cidadão e para o município.
         </p>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {NUMEROS.map((n) => (
@@ -330,22 +358,27 @@ function Landing() {
           <h2 className="mt-2 text-3xl font-bold md:text-4xl">
             Três passos para modernizar o atendimento
           </h2>
+          <p className="mt-3 max-w-2xl text-muted-foreground">
+            Fluxos revistos a partir de entrevistas com médicos de Saúde da Família em Diamantina e
+            Machacalis (MG): o agente de saúde no centro, triagem antes da fila e o retorno do
+            especialista para o posto.
+          </p>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {[
               {
                 I: Search,
-                t: "Agende na sua UBS de Referência",
-                d: "Clínico Geral da unidade do seu endereço/CEP, com disponibilidade atualizada em tempo real.",
+                t: "Peça consulta sem fila",
+                d: "Pelo app, pelo WhatsApp ou com o agente de saúde. Uma triagem simples mostra se é caso de acolhimento, UPA ou consulta.",
               },
               {
                 I: ListChecks,
-                t: "Acompanhe seus encaminhamentos",
-                d: "Pedidos com especialistas solicitados pelo médico do posto, acompanhados etapa por etapa.",
+                t: "Acompanhe do pedido ao retorno",
+                d: "Etapa por etapa, com teleconsultoria e viagem (TFD). Quando o especialista atende, o resultado volta ao seu posto.",
               },
               {
                 I: BellRing,
-                t: "Receba avisos e confirme",
-                d: "Lembretes por WhatsApp ou SMS. Não pode ir? A vaga vai para outra pessoa.",
+                t: "Confirme na véspera",
+                d: "Lembrete por WhatsApp, SMS ou ligação: Sim, vou · Não posso · Não preciso mais. A vaga vai para quem precisa.",
               },
             ].map((p, i) => (
               <div key={p.t} className="relative rounded-2xl border bg-background p-6">
@@ -370,9 +403,10 @@ function Landing() {
             I: Moon,
             cls: "bg-primary-soft",
             itens: [
-              "Mais agilidade e transparência no seu atendimento",
-              "Acompanhamento digital dos seus encaminhamentos",
-              "Agendamento do Clínico Geral na sua UBS de Referência",
+              "Pedido de consulta sem madrugar na porta do posto",
+              "Saber onde ir: acolhimento, UPA ou consulta",
+              "Encaminhamentos acompanhados até o retorno ao posto",
+              "Receita de uso contínuo renovada sem consulta",
               "Um familiar pode acompanhar por você",
             ],
           },
@@ -381,11 +415,12 @@ function Landing() {
             I: Building2,
             cls: "bg-secondary",
             itens: [
-              "Fila organizada e transparente",
-              "Menos retrabalho administrativo",
+              "Agentes de saúde conectados: fim da confirmação manual",
+              "O posto recebe o resultado do especialista (contrarreferência)",
+              "Toda mudança na fila registrada, com motivo",
+              "Gestantes, crianças e crônicos com o cuidado em dia",
               "Vagas de faltantes reaproveitadas",
-              "Dados para planejar a oferta",
-              "Dados para gestão, planejamento e prestação de contas",
+              "Lê o Viver e o e-SUS: ninguém digita duas vezes",
             ],
           },
         ].map((c) => (
@@ -408,7 +443,7 @@ function Landing() {
         <div className="mx-auto max-w-6xl px-4">
           <p className="text-sm font-bold uppercase tracking-widest text-primary">Posicionamento</p>
           <h2 className="mt-2 text-3xl font-bold md:text-4xl">
-            Transparência, rastreio e WhatsApp em uma única plataforma
+            Transparência, retorno ao posto e WhatsApp em uma única plataforma
           </h2>
           <div className="mt-8 overflow-x-auto rounded-2xl border">
             <table className="w-full min-w-[860px] text-sm">
@@ -510,6 +545,12 @@ function Landing() {
             </Button>
             <Button asChild variant="secondary" size="lg">
               <Link to="/whatsapp">WhatsApp</Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg">
+              <Link to="/acs">Agente de saúde</Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg">
+              <Link to="/ubs">Equipe do posto</Link>
             </Button>
             <Button asChild variant="secondary" size="lg">
               <Link to="/gestao">Painel da Secretaria</Link>

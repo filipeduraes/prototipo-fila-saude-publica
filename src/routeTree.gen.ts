@@ -10,21 +10,30 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AcsRouteImport } from './routes/acs'
 import { Route as GestaoRouteImport } from './routes/gestao'
 import { Route as PacienteRouteImport } from './routes/paciente'
+import { Route as UbsRouteImport } from './routes/ubs'
 import { Route as WhatsappRouteImport } from './routes/whatsapp'
 import { Route as PacienteIndexRouteImport } from './routes/paciente.index'
 import { Route as PacienteAjudaRouteImport } from './routes/paciente.ajuda'
 import { Route as PacienteAvisosRouteImport } from './routes/paciente.avisos'
+import { Route as PacienteConsultaRouteImport } from './routes/paciente.consulta'
 import { Route as PacienteEncaminhamentosRouteImport } from './routes/paciente.encaminhamentos'
 import { Route as PacienteFamiliaRouteImport } from './routes/paciente.familia'
-import { Route as PacienteVagasRouteImport } from './routes/paciente.vagas'
+import { Route as PacienteOndeIrRouteImport } from './routes/paciente.onde-ir'
+import { Route as PacienteReceitaRouteImport } from './routes/paciente.receita'
 import { Route as PacientePedidosIndexRouteImport } from './routes/paciente.pedidos.index'
 import { Route as PacientePedidosIdRouteImport } from './routes/paciente.pedidos.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcsRoute = AcsRouteImport.update({
+  id: '/acs',
+  path: '/acs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GestaoRoute = GestaoRouteImport.update({
@@ -35,6 +44,11 @@ const GestaoRoute = GestaoRouteImport.update({
 const PacienteRoute = PacienteRouteImport.update({
   id: '/paciente',
   path: '/paciente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UbsRoute = UbsRouteImport.update({
+  id: '/ubs',
+  path: '/ubs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WhatsappRoute = WhatsappRouteImport.update({
@@ -57,6 +71,11 @@ const PacienteAvisosRoute = PacienteAvisosRouteImport.update({
   path: '/avisos',
   getParentRoute: () => PacienteRoute,
 } as any)
+const PacienteConsultaRoute = PacienteConsultaRouteImport.update({
+  id: '/consulta',
+  path: '/consulta',
+  getParentRoute: () => PacienteRoute,
+} as any)
 const PacienteEncaminhamentosRoute = PacienteEncaminhamentosRouteImport.update({
   id: '/encaminhamentos',
   path: '/encaminhamentos',
@@ -67,9 +86,14 @@ const PacienteFamiliaRoute = PacienteFamiliaRouteImport.update({
   path: '/familia',
   getParentRoute: () => PacienteRoute,
 } as any)
-const PacienteVagasRoute = PacienteVagasRouteImport.update({
-  id: '/vagas',
-  path: '/vagas',
+const PacienteOndeIrRoute = PacienteOndeIrRouteImport.update({
+  id: '/onde-ir',
+  path: '/onde-ir',
+  getParentRoute: () => PacienteRoute,
+} as any)
+const PacienteReceitaRoute = PacienteReceitaRouteImport.update({
+  id: '/receita',
+  path: '/receita',
   getParentRoute: () => PacienteRoute,
 } as any)
 const PacientePedidosIndexRoute = PacientePedidosIndexRouteImport.update({
@@ -85,27 +109,35 @@ const PacientePedidosIdRoute = PacientePedidosIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acs': typeof AcsRoute
   '/gestao': typeof GestaoRoute
   '/paciente': typeof PacienteRouteWithChildren
+  '/ubs': typeof UbsRoute
   '/whatsapp': typeof WhatsappRoute
   '/paciente/ajuda': typeof PacienteAjudaRoute
   '/paciente/avisos': typeof PacienteAvisosRoute
+  '/paciente/consulta': typeof PacienteConsultaRoute
   '/paciente/encaminhamentos': typeof PacienteEncaminhamentosRoute
   '/paciente/familia': typeof PacienteFamiliaRoute
-  '/paciente/vagas': typeof PacienteVagasRoute
+  '/paciente/onde-ir': typeof PacienteOndeIrRoute
+  '/paciente/receita': typeof PacienteReceitaRoute
   '/paciente/': typeof PacienteIndexRoute
   '/paciente/pedidos/$id': typeof PacientePedidosIdRoute
   '/paciente/pedidos/': typeof PacientePedidosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acs': typeof AcsRoute
   '/gestao': typeof GestaoRoute
+  '/ubs': typeof UbsRoute
   '/whatsapp': typeof WhatsappRoute
   '/paciente/ajuda': typeof PacienteAjudaRoute
   '/paciente/avisos': typeof PacienteAvisosRoute
+  '/paciente/consulta': typeof PacienteConsultaRoute
   '/paciente/encaminhamentos': typeof PacienteEncaminhamentosRoute
   '/paciente/familia': typeof PacienteFamiliaRoute
-  '/paciente/vagas': typeof PacienteVagasRoute
+  '/paciente/onde-ir': typeof PacienteOndeIrRoute
+  '/paciente/receita': typeof PacienteReceitaRoute
   '/paciente': typeof PacienteIndexRoute
   '/paciente/pedidos/$id': typeof PacientePedidosIdRoute
   '/paciente/pedidos': typeof PacientePedidosIndexRoute
@@ -113,14 +145,18 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/acs': typeof AcsRoute
   '/gestao': typeof GestaoRoute
   '/paciente': typeof PacienteRouteWithChildren
+  '/ubs': typeof UbsRoute
   '/whatsapp': typeof WhatsappRoute
   '/paciente/ajuda': typeof PacienteAjudaRoute
   '/paciente/avisos': typeof PacienteAvisosRoute
+  '/paciente/consulta': typeof PacienteConsultaRoute
   '/paciente/encaminhamentos': typeof PacienteEncaminhamentosRoute
   '/paciente/familia': typeof PacienteFamiliaRoute
-  '/paciente/vagas': typeof PacienteVagasRoute
+  '/paciente/onde-ir': typeof PacienteOndeIrRoute
+  '/paciente/receita': typeof PacienteReceitaRoute
   '/paciente/': typeof PacienteIndexRoute
   '/paciente/pedidos/$id': typeof PacientePedidosIdRoute
   '/paciente/pedidos/': typeof PacientePedidosIndexRoute
@@ -129,41 +165,53 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/acs'
     | '/gestao'
     | '/paciente'
+    | '/ubs'
     | '/whatsapp'
     | '/paciente/ajuda'
     | '/paciente/avisos'
+    | '/paciente/consulta'
     | '/paciente/encaminhamentos'
     | '/paciente/familia'
-    | '/paciente/vagas'
+    | '/paciente/onde-ir'
+    | '/paciente/receita'
     | '/paciente/'
     | '/paciente/pedidos/$id'
     | '/paciente/pedidos/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/acs'
     | '/gestao'
+    | '/ubs'
     | '/whatsapp'
     | '/paciente/ajuda'
     | '/paciente/avisos'
+    | '/paciente/consulta'
     | '/paciente/encaminhamentos'
     | '/paciente/familia'
-    | '/paciente/vagas'
+    | '/paciente/onde-ir'
+    | '/paciente/receita'
     | '/paciente'
     | '/paciente/pedidos/$id'
     | '/paciente/pedidos'
   id:
     | '__root__'
     | '/'
+    | '/acs'
     | '/gestao'
     | '/paciente'
+    | '/ubs'
     | '/whatsapp'
     | '/paciente/ajuda'
     | '/paciente/avisos'
+    | '/paciente/consulta'
     | '/paciente/encaminhamentos'
     | '/paciente/familia'
-    | '/paciente/vagas'
+    | '/paciente/onde-ir'
+    | '/paciente/receita'
     | '/paciente/'
     | '/paciente/pedidos/$id'
     | '/paciente/pedidos/'
@@ -171,8 +219,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AcsRoute: typeof AcsRoute
   GestaoRoute: typeof GestaoRoute
   PacienteRoute: typeof PacienteRouteWithChildren
+  UbsRoute: typeof UbsRoute
   WhatsappRoute: typeof WhatsappRoute
 }
 
@@ -183,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acs': {
+      id: '/acs'
+      path: '/acs'
+      fullPath: '/acs'
+      preLoaderRoute: typeof AcsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gestao': {
@@ -197,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/paciente'
       fullPath: '/paciente'
       preLoaderRoute: typeof PacienteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ubs': {
+      id: '/ubs'
+      path: '/ubs'
+      fullPath: '/ubs'
+      preLoaderRoute: typeof UbsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/whatsapp': {
@@ -227,6 +291,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PacienteAvisosRouteImport
       parentRoute: typeof PacienteRoute
     }
+    '/paciente/consulta': {
+      id: '/paciente/consulta'
+      path: '/consulta'
+      fullPath: '/paciente/consulta'
+      preLoaderRoute: typeof PacienteConsultaRouteImport
+      parentRoute: typeof PacienteRoute
+    }
     '/paciente/encaminhamentos': {
       id: '/paciente/encaminhamentos'
       path: '/encaminhamentos'
@@ -241,11 +312,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PacienteFamiliaRouteImport
       parentRoute: typeof PacienteRoute
     }
-    '/paciente/vagas': {
-      id: '/paciente/vagas'
-      path: '/vagas'
-      fullPath: '/paciente/vagas'
-      preLoaderRoute: typeof PacienteVagasRouteImport
+    '/paciente/onde-ir': {
+      id: '/paciente/onde-ir'
+      path: '/onde-ir'
+      fullPath: '/paciente/onde-ir'
+      preLoaderRoute: typeof PacienteOndeIrRouteImport
+      parentRoute: typeof PacienteRoute
+    }
+    '/paciente/receita': {
+      id: '/paciente/receita'
+      path: '/receita'
+      fullPath: '/paciente/receita'
+      preLoaderRoute: typeof PacienteReceitaRouteImport
       parentRoute: typeof PacienteRoute
     }
     '/paciente/pedidos/': {
@@ -268,9 +346,11 @@ declare module '@tanstack/react-router' {
 interface PacienteRouteChildren {
   PacienteAjudaRoute: typeof PacienteAjudaRoute
   PacienteAvisosRoute: typeof PacienteAvisosRoute
+  PacienteConsultaRoute: typeof PacienteConsultaRoute
   PacienteEncaminhamentosRoute: typeof PacienteEncaminhamentosRoute
   PacienteFamiliaRoute: typeof PacienteFamiliaRoute
-  PacienteVagasRoute: typeof PacienteVagasRoute
+  PacienteOndeIrRoute: typeof PacienteOndeIrRoute
+  PacienteReceitaRoute: typeof PacienteReceitaRoute
   PacienteIndexRoute: typeof PacienteIndexRoute
   PacientePedidosIdRoute: typeof PacientePedidosIdRoute
   PacientePedidosIndexRoute: typeof PacientePedidosIndexRoute
@@ -279,9 +359,11 @@ interface PacienteRouteChildren {
 const PacienteRouteChildren: PacienteRouteChildren = {
   PacienteAjudaRoute: PacienteAjudaRoute,
   PacienteAvisosRoute: PacienteAvisosRoute,
+  PacienteConsultaRoute: PacienteConsultaRoute,
   PacienteEncaminhamentosRoute: PacienteEncaminhamentosRoute,
   PacienteFamiliaRoute: PacienteFamiliaRoute,
-  PacienteVagasRoute: PacienteVagasRoute,
+  PacienteOndeIrRoute: PacienteOndeIrRoute,
+  PacienteReceitaRoute: PacienteReceitaRoute,
   PacienteIndexRoute: PacienteIndexRoute,
   PacientePedidosIdRoute: PacientePedidosIdRoute,
   PacientePedidosIndexRoute: PacientePedidosIndexRoute,
@@ -293,8 +375,10 @@ const PacienteRouteWithChildren = PacienteRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AcsRoute: AcsRoute,
   GestaoRoute: GestaoRoute,
   PacienteRoute: PacienteRouteWithChildren,
+  UbsRoute: UbsRoute,
   WhatsappRoute: WhatsappRoute,
 }
 export const routeTree = rootRouteImport

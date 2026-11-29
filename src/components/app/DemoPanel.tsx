@@ -3,17 +3,23 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   Clapperboard,
   X,
-  ListPlus,
+  CalendarPlus,
   RefreshCw,
-  BellRing,
+  LifeBuoy,
   RotateCcw,
   Users,
   Smartphone,
   LayoutDashboard,
   Home,
+  Inbox,
+  Armchair,
+  BellRing,
+  Building2,
+  UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/store/app";
+import { dia, proximosDias } from "@/data/mock";
 import { Button } from "@/components/ui/button";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -22,22 +28,49 @@ export function DemoPanel() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
-  async function cenarioFila() {
+  async function cenarioPedido() {
     setOpen(false);
     const s = useApp.getState();
     s.login("p1");
-    navigate({ to: "/paciente/vagas" });
-    toast.info("Maria abre o portal para agendar o Clínico Geral na sua UBS de Referência…");
+    s.setAcsAtivo("acs-centro-1");
+    navigate({ to: "/paciente/consulta" });
+    toast.info("Maria pede consulta para acompanhar a pressão…");
     await wait(1500);
-    const e = useApp
-      .getState()
-      .entrarFila({ pacienteId: "p1", servicoId: "clinico", ubsId: "centro", reservar: false });
-    toast.success(
-      `Maria entrou na lista de espera — protocolo ${e.protocolo}, posição ${e.posicaoFila}`,
-    );
+    const [e] = useApp.getState().pedirConsulta({
+      pacienteId: "p1",
+      tipo: "cronico",
+      motivo: "Acompanhar a pressão",
+      prioridadeSugerida: "verde",
+      origem: "paciente",
+    });
+    toast.success(`Pedido ${e.protocolo} enviado para Joana, a agente de saúde`);
+    await wait(1800);
+    navigate({ to: "/acs" });
+    toast("Joana vê o pedido em Pendências e encaixa na agenda 📅");
     await wait(2200);
-    navigate({ to: "/gestao" });
-    toast("Painel da Secretaria: a fila aumentou em tempo real 📈");
+    const d = proximosDias("cronico", 1)[0];
+    useApp.getState().encaixar(e.id, d, "09:30", "ACS Joana");
+    toast.success("Encaixado: Maria recebe dia e hora pelo WhatsApp");
+  }
+
+  async function cenarioRetorno() {
+    setOpen(false);
+    const s = useApp.getState();
+    s.setUbsAtiva("centro");
+    const e = s.encaminhamentos.find(
+      (x) => x.pacienteId === "p1" && x.servicoId === "cardio" && !x.cancelado,
+    );
+    if (!e) return toast.error("Restaure os dados para este cenário.");
+    if (e.etapaAtual === "autorizado") s.avancar(e.id);
+    await wait(600);
+    useApp.getState().registrarDesfecho(e.id, {
+      compareceu: true,
+      conduta: "Trocada a medicação da pressão. Seguir no posto; voltar à Cardiologia em 6 meses.",
+    });
+    navigate({ to: "/ubs" });
+    toast.success(
+      "Contrarreferência: o retorno da Cardiologia chegou à UBS Centro. Abra a aba Retornos.",
+    );
   }
 
   async function cenarioRedistribuir() {
@@ -45,6 +78,7 @@ export function DemoPanel() {
     const s = useApp.getState();
     const alvo = s.encaminhamentos.find(
       (e) =>
+        e.categoria === "encaminhamento" &&
         e.agendamento &&
         ["confirmada", "pendente"].includes(e.agendamento.status) &&
         e.pacienteId !== "p1" &&
@@ -52,30 +86,18 @@ export function DemoPanel() {
     );
     if (!alvo) return toast.error("Nenhuma consulta disponível para o cenário. Restaure os dados.");
     navigate({ to: "/gestao" });
-    const auto = s.autoRedistribuir;
-    if (auto) s.toggleAuto();
+    const auto = s.config.autoRedistribuir;
+    if (auto) s.setConfig({ autoRedistribuir: false });
     await wait(800);
     useApp.getState().liberarVaga(alvo.id);
-    toast.warning("Paciente cancelou pelo WhatsApp → vaga LIBERADA");
+    toast.warning("Paciente respondeu “Não posso ir” → vaga LIBERADA");
     await wait(2000);
     const r = useApp.getState().redistribuir(alvo.id);
-    if (auto) useApp.getState().toggleAuto();
-    if (r) toast.success(`Vaga redistribuída · Mensagem enviada por WhatsApp para ${r.nome}`);
-    await wait(1500);
-    useApp.getState().waPush({
-      from: "bot",
-      text: `🎉 Uma vaga de *Ultrassonografia* foi ofertada pela Central de Vagas! Confirme em até 30 min.`,
-      options: [
-        { label: "✅ Quero a vaga", value: "quero" },
-        { label: "Não quero", value: "naoquero" },
-      ],
-    });
-    toast("Veja a mensagem no simulador de WhatsApp 📱", {
-      action: { label: "Abrir", onClick: () => navigate({ to: "/whatsapp" }) },
-    });
+    if (auto) useApp.getState().setConfig({ autoRedistribuir: true });
+    if (r) toast.success(`Vaga oferecida a ${r.nome}, o próximo da fila por prioridade`);
   }
 
-  async function cenarioParado() {
+  async function cenarioAjuda() {
     setOpen(false);
     const s = useApp.getState();
     s.login("p2");
@@ -87,13 +109,46 @@ export function DemoPanel() {
       .getState()
       .encaminhamentos.find((x) => x.pacienteId === "p3" && x.servicoId === "oftalmo");
     if (e) useApp.getState().pedirAjuda(e.id);
-    toast.success("Pedido de ajuda enviado à Secretaria");
+    toast.success("Pedido de ajuda enviado ao posto e à agente de saúde");
     await wait(1800);
-    navigate({ to: "/gestao" });
-    toast.error("Novo alerta no painel: encaminhamento parado + pedido de ajuda");
+    useApp.getState().setUbsAtiva("bomjesus");
+    navigate({ to: "/ubs" });
+    toast("O posto vê o pedido na aba Ajuda e alertas; se não resolver, encaminha à Secretaria");
   }
 
-  const go = (to: "/" | "/paciente" | "/whatsapp" | "/gestao") => {
+  async function cenarioSala() {
+    setOpen(false);
+    const hoje = dia(new Date());
+    useApp.setState((st) => ({
+      encaminhamentos: st.encaminhamentos.map((x) =>
+        x.id === "e3" && x.agendamento
+          ? {
+              ...x,
+              agendamento: { ...x.agendamento, data: hoje, hora: "09:00", status: "confirmada" },
+            }
+          : x,
+      ),
+    }));
+    useApp.getState().checkin("e3");
+    useApp.getState().login("p1");
+    navigate({ to: "/paciente" });
+    toast.success("Maria fez check-in: no celular ela vê quantas pessoas faltam antes dela");
+  }
+
+  async function cenarioLembretes() {
+    setOpen(false);
+    const n = useApp.getState().enviarLembretes();
+    toast.info(`${n} lembrete(s) enviados com “Sim, vou / Não posso / Não preciso mais”`);
+    await wait(1800);
+    const m = useApp.getState().encerrarPrazoConfirmacao();
+    useApp.getState().setAcsAtivo("acs-centro-1");
+    navigate({ to: "/acs" });
+    toast.warning(
+      `${m} pessoa(s) não responderam até as 18h → vão para a lista do agente de saúde`,
+    );
+  }
+
+  const go = (to: "/" | "/paciente" | "/whatsapp" | "/gestao" | "/acs" | "/ubs") => {
     setOpen(false);
     navigate({ to });
   };
@@ -104,7 +159,7 @@ export function DemoPanel() {
         <div
           role="dialog"
           aria-label="Modo demonstração"
-          className="mb-3 w-80 rounded-2xl border bg-card p-4 shadow-lift animate-in fade-in slide-in-from-bottom-2"
+          className="mb-3 max-h-[75dvh] w-80 overflow-y-auto rounded-2xl border bg-card p-4 shadow-lift animate-in fade-in slide-in-from-bottom-2"
         >
           <div className="mb-3 flex items-center justify-between">
             <p className="font-bold">🎬 Modo demonstração</p>
@@ -120,22 +175,36 @@ export function DemoPanel() {
             Cenários
           </p>
           <div className="space-y-2">
-            <Button variant="outline" className="w-full justify-start" onClick={cenarioFila}>
-              <ListPlus />
-              Maria entra na lista de espera
-            </Button>
-            <Button
-              variant="outline"
-              className="h-auto w-full justify-start whitespace-normal py-2 text-left"
-              onClick={cenarioRedistribuir}
-            >
-              <RefreshCw />
-              Paciente cancela → vaga liberada → redistribuída
-            </Button>
-            <Button variant="outline" className="w-full justify-start" onClick={cenarioParado}>
-              <BellRing />
-              Pedido parado alerta a Secretaria
-            </Button>
+            {[
+              {
+                f: cenarioPedido,
+                I: CalendarPlus,
+                t: "Maria pede consulta → agente de saúde encaixa",
+              },
+              { f: cenarioRetorno, I: Inbox, t: "Retorno do especialista chega ao posto" },
+              {
+                f: cenarioLembretes,
+                I: BellRing,
+                t: "Lembretes na véspera → quem não respondeu vai para o ACS",
+              },
+              { f: cenarioSala, I: Armchair, t: "Dia da consulta: Maria vê a sua vez" },
+              {
+                f: cenarioRedistribuir,
+                I: RefreshCw,
+                t: "Paciente cancela → vaga oferecida ao próximo",
+              },
+              { f: cenarioAjuda, I: LifeBuoy, t: "Pedido parado: ajuda vai primeiro ao posto" },
+            ].map((c) => (
+              <Button
+                key={c.t}
+                variant="outline"
+                className="h-auto w-full justify-start whitespace-normal py-2 text-left"
+                onClick={c.f}
+              >
+                <c.I />
+                {c.t}
+              </Button>
+            ))}
             <Button
               variant="ghost"
               className="w-full justify-start text-destructive"
@@ -163,6 +232,14 @@ export function DemoPanel() {
             <Button size="sm" variant="secondary" onClick={() => go("/whatsapp")}>
               <Smartphone />
               WhatsApp
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => go("/acs")}>
+              <UserRound />
+              Agente
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => go("/ubs")}>
+              <Building2 />
+              Posto
             </Button>
             <Button size="sm" variant="secondary" onClick={() => go("/gestao")}>
               <LayoutDashboard />

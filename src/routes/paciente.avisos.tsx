@@ -9,6 +9,11 @@ import {
   RefreshCw,
   Info,
   HelpCircle,
+  HeartPulse,
+  Inbox,
+  CalendarClock,
+  Pill,
+  UserX,
 } from "lucide-react";
 import { useApp, usePacienteAtivo } from "@/store/app";
 import { Button } from "@/components/ui/button";
@@ -26,6 +31,11 @@ const ICON: Record<Notificacao["tipo"], typeof Bell> = {
   confirmacao: HelpCircle,
   remarcado: RefreshCw,
   info: Info,
+  cuidado: HeartPulse,
+  retorno: Inbox,
+  agenda: CalendarClock,
+  receita: Pill,
+  falta: UserX,
 };
 
 function Avisos() {
