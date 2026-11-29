@@ -2,7 +2,6 @@ import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import {
   Home,
-  Search,
   ClipboardList,
   HelpCircle,
   Bell,
@@ -14,6 +13,7 @@ import {
   ShieldCheck,
   Loader2,
   Stethoscope,
+  CalendarPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp, usePacienteAtivo } from "@/store/app";
@@ -41,13 +41,13 @@ export const Route = createFileRoute("/paciente")({
       {
         name: "description",
         content:
-          "Agende o Clínico Geral da sua UBS de Referência e acompanhe seus encaminhamentos pelo WhatsApp.",
+          "Peça consulta no seu posto de saúde e acompanhe seus pedidos e encaminhamentos pelo WhatsApp.",
       },
       { property: "og:title", content: `Portal do Paciente — ${APP.nome}` },
       {
         property: "og:description",
         content:
-          "Agendamento na sua UBS de Referência e acompanhamento digital dos seus encaminhamentos.",
+          "Pedido de consulta com o seu agente de saúde e acompanhamento dos seus encaminhamentos.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -58,7 +58,7 @@ export const Route = createFileRoute("/paciente")({
 
 const NAV = [
   { to: "/paciente", label: "Início", I: Home },
-  { to: "/paciente/vagas", label: "Agendar", I: Search },
+  { to: "/paciente/consulta", label: "Pedir consulta", I: CalendarPlus },
   {
     to: "/paciente/encaminhamentos",
     label: "Encaminham.",
@@ -282,7 +282,7 @@ function Login() {
         <h1 className="text-3xl">{step === "dados" ? "Entrar" : "Digite o código"}</h1>
         <p className="mt-2 text-muted-foreground">
           {step === "dados"
-            ? "Agende o Clínico Geral da sua UBS de Referência e acompanhe seus encaminhamentos."
+            ? "Peça consulta no seu posto de saúde e acompanhe seus pedidos e encaminhamentos."
             : `Mandamos 6 números para ${tel}.`}
         </p>
       </div>
@@ -392,6 +392,15 @@ function Login() {
           onClick={() => login("p2")}
         >
           👨🏻 Entrar como Carlos, cuidador{" "}
+          <span className="font-normal text-muted-foreground">(demo)</span>
+        </Button>
+        <Button
+          variant="secondary"
+          size="xl"
+          className="w-full justify-start text-left"
+          onClick={() => login("p4")}
+        >
+          🤰🏽 Entrar como Juliana, gestante{" "}
           <span className="font-normal text-muted-foreground">(demo)</span>
         </Button>
       </div>

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { UserPlus, UserRound, ChevronRight, Users, Lock } from "lucide-react";
+import { UserPlus, UserRound, ChevronRight, Users, Lock, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import { useApp, usePacienteAtivo } from "@/store/app";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,18 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { isValidDoc, maskDoc } from "@/lib/format";
-import { ubsDeReferencia } from "@/data/mock";
+import { ubsDeReferencia, emAberto } from "@/data/mock";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/paciente/familia")({ component: Familia });
 
@@ -25,6 +36,7 @@ function Familia() {
   const encs = useApp((s) => s.encaminhamentos);
   const acompanhar = useApp((s) => s.acompanhar);
   const addFamiliar = useApp((s) => s.addFamiliar);
+  const remover = useApp((s) => s.removerFamiliar);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ nome: "", parentesco: "", doc: "", idade: "", ok: false });
@@ -65,38 +77,65 @@ function Familia() {
         </div>
       )}
       {fams.map((p) => {
-        const n = encs.filter(
-          (e) => e.pacienteId === p.id && !e.cancelado && e.etapaAtual !== "realizado",
-        ).length;
+        const n = encs.filter((e) => e.pacienteId === p.id && emAberto(e)).length;
         return (
-          <button
-            key={p.id}
-            onClick={() => {
-              acompanhar(p.id);
-              toast(`Acompanhando ${p.nome.split(" ")[0]}`);
-              navigate({ to: "/paciente" });
-            }}
-            className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left shadow-soft transition-transform hover:-translate-y-0.5"
-          >
-            <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
-              <UserRound className="size-7" />
-            </span>
-            <span className="flex-1">
-              <span className="block text-lg font-bold">
-                {p.idade >= 60 ? "Dona " : ""}
-                {p.nome.split(" ")[0]} – {p.parentesco?.toLowerCase()}
-                {p.idade ? `, ${p.idade} anos` : ""}
+          <div key={p.id} className="space-y-1">
+            <button
+              onClick={() => {
+                acompanhar(p.id);
+                toast(`Acompanhando ${p.nome.split(" ")[0]}`);
+                navigate({ to: "/paciente" });
+              }}
+              className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left shadow-soft transition-transform hover:-translate-y-0.5"
+            >
+              <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
+                <UserRound className="size-7" />
               </span>
-              <span className="text-muted-foreground">
-                {n} pedido{n !== 1 && "s"} em aberto
+              <span className="flex-1">
+                <span className="block text-lg font-bold">
+                  {p.idade >= 60 ? "Dona " : ""}
+                  {p.nome.split(" ")[0]} – {p.parentesco?.toLowerCase()}
+                  {p.idade ? `, ${p.idade} anos` : ""}
+                </span>
+                <span className="text-muted-foreground">
+                  {n} pedido{n !== 1 && "s"} em aberto
+                </span>
+                <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <Lock className="size-3.5" />
+                  UBS de Referência: {ubsDeReferencia(p).nome}
+                </span>
               </span>
-              <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                <Lock className="size-3.5" />
-                UBS de Referência: {ubsDeReferencia(p).nome}
-              </span>
-            </span>
-            <ChevronRight className="size-6 text-muted-foreground" />
-          </button>
+              <ChevronRight className="size-6 text-muted-foreground" />
+            </button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="sm" className="text-muted-foreground">
+                  <UserMinus />
+                  Parar de acompanhar {p.nome.split(" ")[0]}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Parar de acompanhar?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Você deixa de ver os pedidos e de receber os avisos de {p.nome.split(" ")[0]}. O
+                    titular também pode tirar esse acesso a qualquer momento.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Voltar</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => {
+                      remover(titular!.id, p.id);
+                      toast("Acesso removido");
+                    }}
+                  >
+                    Remover acesso
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         );
       })}
       <Button size="xl" variant="outline" className="w-full" onClick={() => setOpen(true)}>
@@ -108,7 +147,10 @@ function Familia() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Adicionar familiar</DialogTitle>
-            <DialogDescription>Os avisos dessa pessoa também chegarão para você.</DialogDescription>
+            <DialogDescription>
+              Os avisos dessa pessoa também chegarão para você. Você verá etapas e datas; os
+              detalhes de saúde ficam só com a equipe.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={salvar} className="space-y-3" noValidate>
             {(

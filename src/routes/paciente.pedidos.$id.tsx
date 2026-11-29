@@ -1,27 +1,29 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { addDays } from "date-fns";
 import {
   ArrowLeft,
   AlertTriangle,
   LifeBuoy,
   Share2,
   Trash2,
-  Copy,
   CheckCircle2,
+  Copy,
+  MapPin,
+  CalendarCheck,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useApp } from "@/store/app";
-import { servicoById, ubsById } from "@/data/mock";
-import { TimelineStepper } from "@/components/app/TimelineStepper";
-import { EtapaBadge } from "@/components/app/StatusBadge";
-import { Button } from "@/components/ui/button";
+import { useApp, usePacienteAtivo } from "@/store/app";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  acsById,
+  lugarById,
+  nomeServicoPublico,
+  servicoById,
+  TIPOS_ATENDIMENTO,
+  ubsById,
+} from "@/data/mock";
+import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,8 +35,28 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { EtapaBadge, ConfBadge } from "@/components/app/StatusBadge";
+import { TimelineStepper } from "@/components/app/TimelineStepper";
+import { PosicaoExplicada, RetornoPaciente, TfdCard } from "@/components/app/blocos";
+import { fmtData, fmtDiaSemana, primeiroNome } from "@/lib/format";
 
 export const Route = createFileRoute("/paciente/pedidos/$id")({ component: Detalhe });
+
+const MOTIVOS_SAIDA = [
+  "Melhorei, não preciso mais",
+  "Fiz no particular",
+  "Mudei de cidade",
+  "Outro motivo",
+];
 
 function FakeQR({ seed }: { seed: string }) {
   const cells = Array.from({ length: 21 * 21 }, (_, i) => {
@@ -64,11 +86,15 @@ function FakeQR({ seed }: { seed: string }) {
 
 function Detalhe() {
   const { id } = Route.useParams();
-  const enc = useApp((s) => s.encaminhamentos.find((e) => e.id === id));
+  const { acompanhando } = usePacienteAtivo();
+  const encs = useApp((s) => s.encaminhamentos);
+  const enc = encs.find((e) => e.id === id);
+  const pacientes = useApp((s) => s.pacientes);
   const pedirAjuda = useApp((s) => s.pedirAjuda);
   const cancelar = useApp((s) => s.cancelarPedido);
   const navigate = useNavigate();
   const [share, setShare] = useState(false);
+  const [motivo, setMotivo] = useState(MOTIVOS_SAIDA[0]);
   if (!enc)
     return (
       <div className="text-center">
@@ -78,7 +104,20 @@ function Detalhe() {
         </Button>
       </div>
     );
-  const link = `https://filazero.app/p/${enc.protocolo.toLowerCase()}`;
+  const pac = pacientes.find((p) => p.id === enc.pacienteId)!;
+  const acs = acsById(pac.acsId);
+  const titulo =
+    enc.categoria === "consulta_ubs"
+      ? TIPOS_ATENDIMENTO[enc.tipoAtendimento ?? "geral"].nome
+      : enc.categoria === "receita"
+        ? `Receita: ${(enc.medicamentos ?? []).join(", ")}`
+        : acompanhando
+          ? nomeServicoPublico(enc.servicoId)
+          : servicoById(enc.servicoId).nome;
+  const ag = enc.agendamento;
+  const validade = addDays(new Date(), 7).toISOString();
+  const link = `https://filazero.app/p/${enc.protocolo.toLowerCase()}?v=7d`;
+  const podeCancelar = !["realizado", "retorno_ubs"].includes(enc.etapaAtual);
 
   return (
     <div className="space-y-5">
@@ -90,17 +129,21 @@ function Detalhe() {
         Meus pedidos
       </Link>
       <div>
-        <h1 className="text-2xl">{servicoById(enc.servicoId).nome}</h1>
+        <h1 className="text-2xl">{titulo}</h1>
         <p className="text-muted-foreground">
           {enc.protocolo} · {ubsById(enc.ubsOrigemId).nome}
         </p>
         <div className="mt-2">
-          <EtapaBadge etapa={enc.etapaAtual} />
+          <EtapaBadge etapa={enc.etapaAtual} enc={enc} />
         </div>
-        {!servicoById(enc.servicoId).agendamentoDireto && (
+        {enc.categoria === "encaminhamento" && (
           <p className="mt-2 rounded-xl bg-info-soft p-3 text-sm font-semibold text-info">
-            Este encaminhamento é agendado internamente pela Secretaria de Saúde / Central de Vagas.
-            Você apenas acompanha o status aqui.
+            Quem marca é a Secretaria de Saúde. Você só acompanha por aqui.
+          </p>
+        )}
+        {enc.categoria === "consulta_ubs" && enc.etapaAtual === "solicitado" && (
+          <p className="mt-2 rounded-xl bg-info-soft p-3 text-sm font-semibold text-info">
+            {primeiroNome(acs.nome)}, sua agente de saúde, vai marcar o dia.
           </p>
         )}
       </div>
@@ -112,12 +155,13 @@ function Detalhe() {
         >
           <p className="flex items-start gap-2 font-bold">
             <AlertTriangle className="mt-0.5 size-6 shrink-0" />
-            Seu pedido está demorando mais que o normal. Já avisamos a Secretaria.
+            Seu pedido está demorando mais que o normal.
           </p>
           {enc.ajudaPedida ? (
             <p className="mt-3 flex items-center gap-2 font-semibold">
               <CheckCircle2 className="size-5" />
-              Pedido de ajuda enviado. Vamos te responder por WhatsApp.
+              Pedido de ajuda enviado para {primeiroNome(acs.nome)} e o posto. Se não resolver em 3
+              dias, vai para a Secretaria.
             </p>
           ) : (
             <Button
@@ -126,15 +170,40 @@ function Detalhe() {
               className="mt-3 w-full"
               onClick={() => {
                 pedirAjuda(enc.id);
-                toast.success("Pedido de ajuda enviado para a Secretaria de Saúde");
+                toast.success(`Pedido de ajuda enviado para ${primeiroNome(acs.nome)} e o posto`);
               }}
             >
               <LifeBuoy />
-              Pedir ajuda
+              Pedir ajuda ao posto
             </Button>
           )}
         </div>
       )}
+
+      <PosicaoExplicada enc={enc} encs={encs} />
+
+      {ag && ["agendado", "aguardando_tfd"].includes(enc.etapaAtual) && !enc.tfd && (
+        <section className="rounded-2xl border bg-card p-4">
+          <p className="flex items-center gap-2 font-bold">
+            <CalendarCheck className="size-5 text-primary" />
+            {fmtDiaSemana(ag.data)} às {ag.hora}
+          </p>
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+            <MapPin className="size-4" />
+            {enc.tipoAtendimento === "visita"
+              ? "Na sua casa (visita)"
+              : `${lugarById(ag.ubsId).nome} · ${lugarById(ag.ubsId).endereco}`}
+          </p>
+          <div className="mt-2">
+            <ConfBadge s={ag.status} />
+          </div>
+        </section>
+      )}
+      {enc.tfd && ["agendado", "aguardando_tfd"].includes(enc.etapaAtual) && (
+        <TfdCard tfd={enc.tfd} />
+      )}
+
+      <RetornoPaciente enc={enc} />
 
       <section className="rounded-2xl border bg-card p-5">
         <TimelineStepper enc={enc} />
@@ -145,32 +214,44 @@ function Detalhe() {
           <Share2 />
           Compartilhar com familiar
         </Button>
-        {enc.etapaAtual !== "realizado" && (
+        {podeCancelar && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button size="xl" variant="ghost" className="text-destructive">
                 <Trash2 />
-                Cancelar pedido
+                Sair da fila
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Cancelar este pedido?</AlertDialogTitle>
+                <AlertDialogTitle>Por que você vai sair da fila?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Você sai da fila de {servicoById(enc.servicoId).nome}. Se precisar, a UBS faz um
-                  novo pedido.
+                  {enc.categoria === "encaminhamento"
+                    ? "Este pedido foi feito pelo seu médico. Se puder, converse com o posto antes. O posto e a Secretaria serão avisados."
+                    : "O posto será avisado e a vaga vai para outra pessoa."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <RadioGroup value={motivo} onValueChange={setMotivo} className="gap-2">
+                {MOTIVOS_SAIDA.map((m) => (
+                  <Label
+                    key={m}
+                    className="flex min-h-11 items-center gap-3 rounded-xl border p-3 font-normal"
+                  >
+                    <RadioGroupItem value={m} />
+                    {m}
+                  </Label>
+                ))}
+              </RadioGroup>
               <AlertDialogFooter>
                 <AlertDialogCancel>Voltar</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
-                    cancelar(enc.id);
-                    toast("Pedido cancelado");
+                    cancelar(enc.id, motivo);
+                    toast("Você saiu da fila. O posto foi avisado.");
                     navigate({ to: "/paciente/pedidos" });
                   }}
                 >
-                  Sim, cancelar
+                  Sair da fila
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -183,7 +264,7 @@ function Detalhe() {
           <DialogHeader>
             <DialogTitle>Compartilhar pedido</DialogTitle>
             <DialogDescription>
-              O familiar poderá ver as etapas, sem acesso a dados clínicos.
+              O familiar vê só as etapas e as datas, sem dados de saúde.
             </DialogDescription>
           </DialogHeader>
           <FakeQR seed={enc.protocolo} />
@@ -200,6 +281,10 @@ function Detalhe() {
               Copiar
             </Button>
           </div>
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheck className="size-4" />
+            Link válido até {fmtData(validade)}. Depois disso, deixa de funcionar.
+          </p>
         </DialogContent>
       </Dialog>
     </div>

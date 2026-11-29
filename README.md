@@ -11,9 +11,13 @@ A aplicação é um protótipo acadêmico. Os dados apresentados são fictícios
 A aplicação está organizada em quatro áreas principais:
 
 - Página inicial: apresentação da proposta e acesso às diferentes áreas da plataforma.
-- Portal do paciente: consulta de vagas, acompanhamento de encaminhamentos, notificações e gerenciamento de familiares.
-- Simulador de WhatsApp: demonstração de como os cidadãos poderiam consultar informações e interagir com os serviços de saúde por mensagens.
-- Painel de gestão: visualização de indicadores, filas de espera, encaminhamentos, disponibilidade de vagas e redistribuição de vagas liberadas.
+- Portal do paciente: pedido de consulta com triagem simples, renovação de receita, guia "Onde devo ir?", acompanhamento de encaminhamentos até o retorno ao posto, avisos e familiares.
+- Simulador de WhatsApp: pedidos, confirmação de presença e avisos por mensagem, com modo SMS (resposta por número), áudio e ligação automática.
+- Agente de saúde: pedidos para encaixar na cota do mês, quem não confirmou presença, avisos e receitas para entregar, microárea com busca ativa e pedido em nome de quem não usa celular.
+- Equipe do posto: agenda do dia por prioridade, check-in, faltas, encaixe do acolhimento, limite por turno, retornos dos especialistas (contrarreferência), receitas e novos encaminhamentos.
+- Painel de gestão: fila com ações (prioridade sempre com motivo), vagas e regras, faltas e confirmações, alertas, cuidado dos grupos prioritários, auditoria e integrações.
+
+As melhorias desta versão vieram de entrevistas com médicos de Saúde da Família (Diamantina e Machacalis, MG).
 
 A aplicação utiliza dados de demonstração para permitir a navegação e a apresentação dos principais fluxos do sistema sem depender de serviços externos.
 
@@ -109,7 +113,9 @@ As principais áreas podem ser acessadas pelas seguintes rotas:
 | ----------- | ---------------------------------------- |
 | `/`         | Página inicial e apresentação do projeto |
 | `/paciente` | Portal do paciente e do cuidador         |
-| `/whatsapp` | Simulador de conversa por WhatsApp       |
+| `/whatsapp` | Simulador de WhatsApp, SMS e ligação     |
+| `/acs`      | Tela do agente comunitário de saúde      |
+| `/ubs`      | Área da equipe do posto (UBS)            |
 | `/gestao`   | Painel da Secretaria Municipal de Saúde  |
 
 As rotas internas de cada área permitem acessar funcionalidades específicas, como consultar vagas, acompanhar pedidos e visualizar informações sobre a gestão da fila.
