@@ -1539,7 +1539,7 @@ export const useApp = create<State>()(
         })),
     }),
     {
-      name: "filazero-demo-v3",
+      name: "filazero-demo-v4",
       skipHydration: true,
       partialize: ({ hydrated: _h, ...rest }) => rest as unknown as State,
       onRehydrateStorage: () => () => useApp.setState({ hydrated: true }),

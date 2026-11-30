@@ -1071,15 +1071,51 @@ const RUAS = [
   "Rua Senhor do Bonfim",
   "Rua do Rosário",
 ];
-const MOTIVOS_CONSULTA = [
-  "Acompanhar a pressão",
-  "Mostrar resultado de exame",
-  "Dor no joelho há meses",
-  "Controle do diabetes",
-  "Ansiedade e insônia",
-  "Preventivo",
-  "Consulta de rotina",
-];
+const MOTIVOS_POR_TIPO: Partial<Record<TipoAtendimento, string[]>> = {
+  geral: [
+    "Dor no joelho há meses",
+    "Dor nas costas há meses",
+    "Consulta de rotina",
+    "Mostrar resultado de exame",
+  ],
+  mental: [
+    "Ansiedade e insônia",
+    "Tristeza e desânimo há semanas",
+    "Acompanhar o tratamento da depressão",
+  ],
+  mulher: ["Preventivo", "Planejamento familiar", "Mostrar resultado da mamografia"],
+  puericultura: ["Consulta de rotina da criança", "Acompanhar o crescimento"],
+};
+/** Em NOMES os nomes alternam masculino/feminino; os de criança femininos vêm à parte. */
+const FEMININOS = new Set([...NOMES.filter((_, i) => i % 2 === 1), "Alice", "Helena", "Laura"]);
+
+/**
+ * Tipo de consulta e motivo que combinam com a pessoa: criança vai para a consulta da
+ * criança, "Saúde da mulher" só para mulheres e "doença crônica" só para quem é
+ * hipertenso ou diabético. Sempre sorteia duas vezes, para não mudar o resto dos dados.
+ */
+function consultaPara(
+  p: Paciente,
+  pick: <T>(a: T[]) => T,
+): { tipo: TipoAtendimento; motivo: string } {
+  const g = p.grupos;
+  const cronicos = [
+    ...(g.includes("hipertenso") ? ["Acompanhar a pressão"] : []),
+    ...(g.includes("diabetico") ? ["Controle do diabetes"] : []),
+  ];
+  const opcoes: TipoAtendimento[] = g.includes("crianca")
+    ? ["puericultura"]
+    : [
+        "geral",
+        "geral",
+        "mental",
+        ...(cronicos.length ? (["cronico", "cronico"] as const) : []),
+        ...(FEMININOS.has(p.nome.split(" ")[0]) ? (["mulher"] as const) : []),
+      ];
+  const tipo = pick(opcoes);
+  const motivo = pick(tipo === "cronico" ? cronicos : MOTIVOS_POR_TIPO[tipo]!);
+  return { tipo, motivo };
+}
 const CONDUTAS = [
   "Ajustada a medicação. Retorno ao especialista em 3 meses; seguir acompanhamento no posto.",
   "Alta do especialista. Manter tratamento e acompanhamento no posto.",
@@ -1531,13 +1567,13 @@ export function gerarDados(): DadosDemo {
   /* --- Pedidos de consulta aguardando encaixe em vários postos --- */
   for (let i = 0; i < 10; i++) {
     const p = pacientes[7 + Math.floor(r() * 40)];
-    const tipo = pick<TipoAtendimento>(["cronico", "mulher", "mental", "geral", "cronico"]);
+    const { tipo, motivo } = consultaPara(p, pick);
     const sug = pick<Prioridade>(["verde", "verde", "amarelo", "azul"]);
     mk({
       pacienteId: p.id,
       servicoId: "clinico",
       tipoAtendimento: tipo,
-      motivo: pick(MOTIVOS_CONSULTA),
+      motivo,
       etapaAtual: "solicitado",
       criado: subDays(now, Math.floor(r() * 6)),
       prioridade: sug,
@@ -1597,11 +1633,12 @@ export function gerarDados(): DadosDemo {
         : i % 3 === 0
           ? "pendente"
           : "confirmada";
+    const { tipo, motivo } = consultaPara(p, pick);
     mk({
       pacienteId: p.id,
       servicoId: "clinico",
-      tipoAtendimento: pick<TipoAtendimento>(["cronico", "cronico", "mulher", "mental", "geral"]),
-      motivo: pick(MOTIVOS_CONSULTA),
+      tipoAtendimento: tipo,
+      motivo,
       etapaAtual: status === "compareceu" ? "realizado" : "agendado",
       criado: subDays(now, 20 + i),
       spans: [1, 2, 18],
