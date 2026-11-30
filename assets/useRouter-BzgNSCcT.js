@@ -1,0 +1,1 @@
+import{E as e,k as t}from"./utils-DOJ4ObXE.js";var n=t(e(),1),r=n.createContext(null);function i(e){return n.useContext(r)}export{r as n,i as t};
