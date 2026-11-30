@@ -160,6 +160,21 @@ describe("Cuidado programado (E1)", () => {
   });
 });
 
+describe("Dados de exemplo coerentes", () => {
+  it("o tipo de consulta combina com a pessoa", () => {
+    const { pacientes, encaminhamentos } = st();
+    for (const e of encaminhamentos.filter((x) => x.categoria === "consulta_ubs")) {
+      const p = pacientes.find((x) => x.id === e.pacienteId)!;
+      if (p.grupos.includes("crianca")) {
+        expect(["puericultura", "agudo", "visita"]).toContain(e.tipoAtendimento);
+      }
+      if (e.tipoAtendimento === "cronico") {
+        expect(p.grupos.some((g) => g === "hipertenso" || g === "diabetico")).toBe(true);
+      }
+    }
+  });
+});
+
 describe("Rotas novas", () => {
   const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
   it.each(["/acs", "/ubs", "/paciente/consulta", "/paciente/receita", "/paciente/onde-ir"])(
